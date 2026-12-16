@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ISBN Barcode Generator</title>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f3f5f9;color:#172033;font-family:Inter,Segoe UI,Arial,sans-serif;min-height:100vh;padding:36px 16px}
+  .wrap{max-width:980px;margin:auto}
+  .header{margin-bottom:24px}
+  .eyebrow{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#64748b;font-weight:700}
+  h1{font-size:30px;margin:8px 0;color:#111827}
+  .sub{color:#64748b;margin:0;line-height:1.6}
+  .layout{display:grid;grid-template-columns: minmax(0, .9fr) minmax(0,1.1fr);gap:20px}
+  .panel{background:#fff;border:1px solid #e5eaf1;border-radius:18px;padding:24px;box-shadow:0 8px 28px #18243a0a}
+  .panel h2{font-size:17px;margin:0 0 20px}
+  label{display:block;font-size:13px;font-weight:700;margin:15px 0 8px;color:#344054}
+  input,select{width:100%;height:46px;border:1px solid #d7deea;border-radius:10px;padding:0 13px;font-size:15px;color:#172033;background:#fff;outline:none}
+  input:focus,select:focus{border-color:#536dfe;box-shadow:0 0 0 3px #536dfe18}
+  .hint{font-size:12px;color:#778397;line-height:1.5;margin:7px 0 0}
+  .actions{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+  button{border:0;border-radius:10px;padding:12px 17px;font-size:14px;font-weight:700;cursor:pointer}
+  .primary{background:#344ee8;color:white;flex:1}
+  .secondary{background:#edf1ff;color:#344ee8}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .preview-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .preview-head h2{margin:0}
+  .status{font-size:11px;color:#16804a;background:#e9f8ef;padding:6px 9px;border-radius:30px;font-weight:700}
+  .barcode-stage{min-height:290px;border:1px dashed #d8deea;border-radius:14px;background:#fafbfd;display:flex;align-items:center;justify-content:center;padding:22px;overflow:auto}
+  .barcode-card{background:#fff;border:1px solid #222;padding:12px 15px 8px;min-width:280px;text-align:center;display:inline-block}
+  .isbn-caption{font-family:Arial,sans-serif;font-size:20px;font-weight:700;color:#111;margin:0 0 2px;white-space:nowrap}
+  #barcode{display:block;max-width:100%;height:auto;margin:auto}
+  .number-caption{font-family:Arial,sans-serif;font-size:19px;letter-spacing:3px;font-weight:700;color:#111;margin-top:0;white-space:nowrap}
+  .empty{color:#98a2b3;text-align:center;font-size:14px;line-height:1.6}
+  .error{display:none;margin-top:13px;color:#b42318;background:#fff0ef;padding:10px 12px;border-radius:9px;font-size:13px;line-height:1.5}
+  .note{font-size:12px;color:#778397;line-height:1.6;margin-top:16px}
+  @media(max-width:760px){.layout{grid-template-columns:1fr}body{padding:24px 12px}h1{font-size:25px}.panel{padding:19px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="header">
+    <div class="eyebrow">Publication tools</div>
+    <h1>ISBN Barcode Generator</h1>
+    <p class="sub">Enter your ISBN or number, preview the barcode and download it as a PNG image.</p>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <h2>Barcode Details</h2>
+      <label for="number">ISBN / Number</label>
+      <input id="number" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 9788118210184" value="9788118210184">
+      <p class="hint">For EAN-13, enter 12 or 13 digits. Hyphens and spaces are allowed.</p>
+
+      <label for="format">Barcode Format</label>
+      <select id="format">
+        <option value="EAN13">EAN-13 (ISBN standard)</option>
+        <option value="CODE128">CODE-128 (General numbers)</option>
+      </select>
+
+      <label for="caption">Top Label</label>
+      <input id="caption" type="text" value="ISBN:" placeholder="e.g. ISBN:">
+      <p class="hint">This label appears above the barcode.</p>
+
+      <div class="actions">
+        <button class="primary" id="generate">Generate Barcode</button>
+        <button class="secondary" id="download" disabled>Download PNG</button>
+      </div>
+      <div class="error" id="error" role="alert"></div>
+      <p class="note">EAN-13 uses a check digit. If you enter 12 digits, it is calculated automatically. If you enter 13 digits, the check digit is validated.</p>
+    </section>
+
+    <section class="panel">
+      <div class="preview-head">
+        <h2>Barcode Preview</h2>
+        <span class="status" id="status">READY</span>
+      </div>
+      <div class="barcode-stage">
+        <div class="empty" id="empty">Your generated barcode<br>will appear here.</div>
+        <div class="barcode-card" id="barcodeCard" style="display:none">
+          <div class="isbn-caption" id="captionPreview"></div>
+          <svg id="barcode"></svg>
+          <div class="number-caption" id="numberPreview"></div>
+        </div>
+      </div>
+      <p class="note">Tip: Use EAN-13 for ISBN-13 books. CODE-128 is suitable for general numeric or alphanumeric labels.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  const numberInput = document.getElementById('number');
+  const formatInput = document.getElementById('format');
+  const captionInput = document.getElementById('caption');
+  const generateBtn = document.getElementById('generate');
+  const downloadBtn = document.getElementById('download');
+  const errorBox = document.getElementById('error');
+  const barcodeSvg = document.getElementById('barcode');
+  const card = document.getElementById('barcodeCard');
+  const empty = document.getElementById('empty');
+  const status = document.getElementById('status');
+  let currentDigits = '';
+  let currentFormat = 'EAN13';
+
+  function cleanValue(value) {
+    return value.trim().replace(/[\s-]/g, '');
+  }
+
+  function eanCheckDigit(first12) {
+    let sum = 0;
+    for (let i = 0; i < 12; i++) {
+      sum += Number(first12[i]) * (i % 2 === 0 ? 1 : 3);
+    }
+    return String((10 - (sum % 10)) % 10);
+  }
+
+  function showError(message) {
+    errorBox.textContent = message;
+    errorBox.style.display = 'block';
+    status.textContent = 'CHECK INPUT';
+    downloadBtn.disabled = true;
+  }
+
+  function generate() {
+    errorBox.style.display = 'none';
+    const raw = cleanValue(numberInput.value);
+    const format = formatInput.value;
+    let encoded = raw;
+    let display = raw;
+
+    if (!raw) return showError('Please enter an ISBN or number.');
+
+    if (format === 'EAN13') {
+      if (!/^\d{12,13}$/.test(raw)) {
+        return showError('EAN-13 requires exactly 12 or 13 digits (excluding spaces and hyphens).');
+      }
+      if (raw.length === 13) {
+        const expected = eanCheckDigit(raw.slice(0, 12));
+        if (raw[12] !== expected) {
+          return showError('Invalid ISBN/EAN-13 check digit. The correct final digit should be ' + expected + '.');
+        }
+        encoded = raw.slice(0, 12);
+      }
+      display = encoded + eanCheckDigit(encoded);
+    } else {
+      if (!/^[A-Za-z0-9\-./]+$/.test(raw)) {
+        return showError('CODE-128 supports letters, numbers and common barcode characters only.');
+      }
+      if (raw.length > 60) return showError('Please use 60 characters or fewer for this preview.');
+    }
+
+    try {
+      barcodeSvg.innerHTML = '';
+      JsBarcode(barcodeSvg, encoded, {
+        format: format,
+        lineColor: '#111111',
+        background: '#ffffff',
+        width: format === 'EAN13' ? 2 : 2,
+        height: 65,
+        margin: 8,
+        displayValue: false
+      });
+
+      currentDigits = display;
+      currentFormat = format;
+      document.getElementById('captionPreview').textContent =
+        captionInput.value.trim() ? captionInput.value.trim() + (captionInput.value.trim().endsWith(':') ? ' ' : '') + (format === 'EAN13' ? display.replace(/(\d{3})(\d{1})(\d{2})(\d{6})(\d{1})/, '$1-$2-$3-$4-$5') : '') : '';
+      document.getElementById('numberPreview').textContent =
+        format === 'EAN13' ? display.split('').join(' ') : raw;
+      card.style.display = 'inline-block';
+      empty.style.display = 'none';
+      status.textContent = 'GENERATED';
+      downloadBtn.disabled = false;
+    } catch (e) {
+      showError('Could not generate this barcode. Please check the entered value and selected format.');
+    }
+  }
+
+  function downloadPng() {
+    if (!currentDigits) return;
+    const svg = barcodeSvg;
+    const svgText = new XMLSerializer().serializeToString(svg);
+    const svgBlob = new Blob([svgText], {type: 'image/svg+xml;charset=utf-8'});
+    const url = URL.createObjectURL(svgBlob);
+    const image = new Image();
+
+    image.onload = () => {
+      const scale = 3;
+      const padding = 24;
+      const topHeight = 34;
+      const bottomHeight = 34;
+      const canvas = document.createElement('canvas');
+      canvas.width = (image.width + padding * 2) * scale;
+      canvas.height = (image.height + topHeight + bottomHeight + padding * 2) * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width / scale, canvas.height / scale);
+      ctx.strokeStyle = '#222222';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(1, 1, canvas.width / scale - 2, canvas.height / scale - 2);
+
+      ctx.fillStyle = '#111111';
+      ctx.textAlign = 'center';
+      const label = document.getElementById('captionPreview').textContent;
+      if (label) {
+        ctx.font = 'bold 20px Arial';
+        ctx.fillText(label, canvas.width / scale / 2, padding + 19);
+      }
+      ctx.drawImage(image, padding, padding + topHeight);
+      ctx.font = 'bold 18px Arial';
+      ctx.fillText(
+        currentFormat === 'EAN13' ? currentDigits.split('').join(' ') : currentDigits,
+        canvas.width / scale / 2,
+        padding + topHeight + image.height + 21
+      );
+
+      canvas.toBlob(blob => {
+        if (!blob) {
+          showError('PNG export failed. Please try again.');
+          URL.revokeObjectURL(url);
+          return;
+        }
+        const downloadUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = (currentFormat === 'EAN13' ? 'ISBN-' + currentDigits : 'barcode-' + currentDigits).replace(/[^a-zA-Z0-9-_]/g, '') + '.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(downloadUrl);
+        URL.revokeObjectURL(url);
+      }, 'image/png');
+    };
+    image.onerror = () => {
+      showError('PNG export failed. Please try generating the barcode again.');
+      URL.revokeObjectURL(url);
+    };
+    image.src = url;
+  }
+
+  generateBtn.addEventListener('click', generate);
+  downloadBtn.addEventListener('click', downloadPng);
+  numberInput.addEventListener('keydown', e => { if (e.key === 'Enter') generate(); });
+  formatInput.addEventListener('change', generate);
+  captionInput.addEventListener('input', () => {
+    if (currentDigits) generate();
+  });
+  generate();
+})();
+</script>
+</body>
+</html>
