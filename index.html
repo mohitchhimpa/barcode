@@ -51,7 +51,7 @@
     <section class="panel">
       <h2>Barcode Details</h2>
       <label for="number">ISBN / Number</label>
-      <input id="number" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 154-5-45-457584-5" value="154-5-45-457584-5">
+      <input id="number" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 978-81-183437-8-3" value="978-81-183437-8-3">
       <p class="hint">For EAN-13, enter 12 or 13 digits. Hyphens and spaces are allowed.</p>
 
       <label for="format">Barcode Format</label>
@@ -126,10 +126,12 @@
 
   function generate() {
     errorBox.style.display = 'none';
-    const raw = cleanValue(numberInput.value);
+    const userTyped = numberInput.value.trim();
+    const raw = cleanValue(userTyped);
     const format = formatInput.value;
     let encoded = raw;
     let display = raw;
+    let topText = userTyped;
 
     if (!raw) return showError('Please enter an ISBN or number.');
 
@@ -143,8 +145,13 @@
           return showError('Invalid ISBN/EAN-13 check digit. The correct final digit should be ' + expected + '.');
         }
         encoded = raw.slice(0, 12);
+        display = raw;
+        topText = userTyped;
+      } else {
+        const check = eanCheckDigit(raw);
+        display = raw + check;
+        topText = userTyped + check;
       }
-      display = encoded + eanCheckDigit(encoded);
     } else {
       if (!/^[A-Za-z0-9\-./]+$/.test(raw)) {
         return showError('CODE-128 supports letters, numbers and common barcode characters only.');
@@ -166,8 +173,9 @@
 
       currentDigits = display;
       currentFormat = format;
+      const captionVal = captionInput.value.trim();
       document.getElementById('captionPreview').textContent =
-        captionInput.value.trim() ? captionInput.value.trim() + (captionInput.value.trim().endsWith(':') ? ' ' : '') + (format === 'EAN13' ? display.replace(/(\d{3})(\d{1})(\d{2})(\d{6})(\d{1})/, '$1-$2-$3-$4-$5') : '') : '';
+        captionVal ? captionVal + (captionVal.endsWith(':') ? ' ' : ' ') + (format === 'EAN13' ? topText : '') : '';
       document.getElementById('numberPreview').textContent =
         format === 'EAN13' ? display.split('').join(' ') : raw;
       card.style.display = 'inline-block';
